@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Alfabetização Divertida!</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body { font-family: 'Comic Sans MS', 'Arial', sans-serif; background: #e0f7fa; color: #333; text-align: center; }
+        
+        header { background: #ff4081; color: white; padding: 15px; font-size: 24px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        
+        .menu { display: flex; justify-content: center; gap: 10px; margin: 20px; }
+        .btn-nav { background: #4caf50; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        .btn-nav:hover { background: #388e3c; }
+
+        .tela { display: none; max-width: 500px; margin: 0 auto; background: white; padding: 20px; border-radius: 20px; box-shadow: 0 8px 16px rgba(0,0,0,0.1); min-height: 400px; }
+        .ativa { display: block; }
+
+        /* Estilo História */
+        .card-historia { font-size: 22px; margin-top: 30px; }
+        .letra-gigante { font-size: 100px; color: #ff5722; font-weight: bold; display: block; animation: bounce 1s infinite alternate; }
+        .btn-som { background: #00bcd4; border: none; width: 60px; height: 60px; border-radius: 50%; color: white; font-size: 24px; cursor: pointer; margin-top: 20px; }
+
+        /* Estilo Desenho (Cobrir) */
+        canvas { border: 4px dashed #ffc107; background: #f9f9f9; border-radius: 15px; touch-action: none; margin-top: 10px; }
+        .controles-canvas { margin-top: 15px; }
+
+        /* Estilo Jogo */
+        .opcoes-jogo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 30px; }
+        .btn-jogo { background: #ffeb3b; border: 3px solid #fbc02d; font-size: 45px; font-weight: bold; padding: 30px; border-radius: 15px; cursor: pointer; transition: transform 0.1s; }
+        .btn-jogo:active { transform: scale(0.9); }
+
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+
+    <header>✏️ ABC Divertido!</header>
+
+    <div class="menu">
+        <button class="btn-nav" onclick="mudarTela('historia')">📖 História</button>
+        <button class="btn-nav" onclick="mudarTela('cobrir')">✍️ Cobrir</button>
+        <button class="btn-nav" onclick="mudarTela('jogo')">🎮 Jogo</button>
+    </div>
+
+    <!-- TELA 1: HISTÓRIA -->
+    <div id="historia" class="tela ativa">
+        <h2>História da Letrinha</h2>
+        <div class="card-historia">
+            <span class="letra-gigante" id="letra-historia">A</span>
+            <p id="texto-historia">O <strong>Abajur</strong> ilumina a noite da <strong>Abelha</strong>.</p>
+            <button class="btn-som" onclick="falarHistoria()">🔊</button>
+        </div>
+    </div>
+
+    <!-- TELA 2: COBRIR SOBRE A TELA -->
+    <div id="cobrir" class="tela">
+        <h2>Cubra a Letra!</h2>
+        <p>Use o dedo ou o mouse para desenhar</p>
+        <canvas id="canvasCobrir" width="300" height="300"></canvas>
+        <div class="controles-canvas">
+            <button class="btn-nav" style="background:#f44336" onclick="limparCanvas()">Apagar</button>
+            <button class="btn-nav" onclick="proximaLetraTraçado()">Próxima</button>
+        </div>
+    </div>
+
+    <!-- TELA 3: JOGO -->
+    <div id="jogo" class="tela">
+        <h2 id="comando-jogo">Clique na letra...</h2>
+        <button class="btn-som" onclick="falarComandoJogo()">🔊 Ouvir de novo</button>
+        <div class="opcoes-jogo" id="container-opcoes">
+            <!-- Gerado via JS -->
+        </div>
+    </div>
+
+    <script>
+        // Banco de dados simples para o app
+        const dadosAlfabeto = [
+            { letra: 'A', texto: 'O Abajur ilumina a noite da Abelha.' },
+            { letra: 'B', texto: 'O Balão azul do Beto voou alto.' },
+            { letra: 'C', texto: 'O Cachorro correu atrás do Coelho.' },
+            { letra: 'D', texto: 'O Dinossauro adora jogar Dado.' }
+        ];
+
+        let indexLetraAtual = 0;
+        let letraCorretaJogo = '';
+
+        // Sistema de Navegação entre telas
+        function mudarTela(idTela) {
+            document.querySelectorAll('.tela').forEach(t => t.classList.remove('ativa'));
+            document.getElementById(idTela).classList.add('ativa');
+            
+            if (idTela === 'cobrir') {
+                setTimeout(configurarCanvas, 100); // Garante que o canvas carregou na tela visível
+            } else if (idTela === 'jogo') {
+                novoJogo();
+            }
+        }
+
+        // --- SISTEMA DE VOZ (Text-to-Speech) ---
+        function falar(texto) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); // Para vozes anteriores
+                const fala = new SpeechSynthesisUtterance(texto);
+                fala.lang = 'pt-BR';
+                fala.rate = 0.9; // Um pouco mais lento para crianças
+                window.speechSynthesis.speak(fala);
+            }
+        }
+
+        function falarHistoria() {
+            const dado = dadosAlfabeto[indexLetraAtual];
+            falar(`Letra ${dado.letra}. ${dado.texto}`);
+        }
+
+        // --- LÓGICA DO CANVAS (COBRIR LETRA) ---
+        const canvas = document.getElementById('canvasCobrir');
+        const ctx = canvas.getContext('2d');
+        let desenhando = false;
+
+        function configurarCanvas() {
+            limparCanvas();
+        }
+
+        function limparCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // Desenha a letra de fundo bem clarinha para guiar a criança
+            ctx.font = "bold 200px Arial";
+            ctx.fillStyle = "#e0e0e0";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(dadosAlfabeto[indexLetraAtual].letra, canvas.width / 2, canvas.height / 2);
+        }
+
+        function proximaLetraTraçado() {
+            indexLetraAtual = (indexLetraAtual + 1) % dadosAlfabeto.length;
+            // Atualiza também a tela de história para sincronizar
+            document.getElementById('letra-historia').innerText = dadosAlfabeto[indexLetraAtual].letra;
+            document.getElementById('texto-historia').innerHTML = dadosAlfabeto[indexLetraAtual].texto;
+            limparCanvas();
+        }
+
+        // Eventos de Desenho (Mouse e Touchscreen)
+        function obterPosicao(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clienteX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clienteY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: clienteX - rect.left, y: clienteY - rect.top };
+        }
+
+        function iniciarDesenho(e) { desenhando = true; desenhar(e); }
+        function pararDesenho() { desenhando = false; ctx.beginPath(); }
+        
+        function desenhar(e) {
+            if (!desenhando) return;
+            e.preventDefault();
+            const pos = obterPosicao(e);
+            ctx.lineWidth = 12;
+            ctx.lineCap = "round";
+            ctx.strokeStyle = "#ff4081"; // Cor do traço da criança
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+        }
+
+        canvas.addEventListener('mousedown', iniciarDesenho);
+        canvas.addEventListener('mousemove', desenhar);
+        canvas.addEventListener('mouseup', pararDesenho);
+        canvas.addEventListener('touchstart', iniciarDesenho);
+        canvas.addEventListener('touchmove', desenhar);
+        canvas.addEventListener('touchend', pararDesenho);
+
+        // --- LÓGICA DO JOGO ---
+        function novoJogo() {
+            const sortear = [...dadosAlfabeto].sort(() => 0.5 - Math.random());
+            letraCorretaJogo = sortear[0].letra;
+            
+            document.getElementById('comando-jogo').innerText = `Onde está a letra ${letraCorretaJogo}?`;
+            falarComandoJogo();
+
+            // Renderiza opções (embaralhadas)
+            const opcoesCont = document.getElementById('container-opcoes');
+            opcoesCont.innerHTML = '';
+            
+            sortear.slice(0, 4).forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-jogo';
+                btn.innerText = item.letra;
+                btn.onclick = () => verificarResposta(item.letra);
+                opcoesCont.appendChild(btn);
+            });
+        }
+
+        function falarComandoJogo() {
+            falar(`Onde está a letra ${letraCorretaJogo}?`);
+        }
+
+        function verificarResposta(letraSelecionada) {
+            if (letraSelecionada === letraCorretaJogo) {
+                falar("Muito bem! Você acertou!");
+                setTimeout(novoJogo, 1500);
+            } else {
+                falar("Tente de novo!");
+            }
+        }
+
+        // Inicialização do app com som de boas-vindas
+        window.onload = () => {
+            setTimeout(() => falar("Olá! Vamos aprender o abecedário?"), 500);
+        };
+    </script>
+</body>
+</html>
+
